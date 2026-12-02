@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock Xero Timesheet (test fixture)</title>
+<style>
+  body { font-family: sans-serif; margin: 2rem; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 4px 8px; }
+  input { width: 4rem; }
+  [aria-selected=true] { font-weight: bold; }
+</style>
+</head>
+<body>
+<!--
+  Local mock used only by automated tests. It mirrors the *kinds* of
+  elements the Xero Employee Portal timesheet shows (period, week-ending
+  tabs, earnings rate + tracking category per row, one input per day,
+  row/daily/weekly totals, Save draft and Submit). It is not a copy of Xero.
+-->
+<h1>Timesheet</h1>
+<p id="period">Period: 1 Mar 2026 – 31 Mar 2026</p>
+<div role="tablist" id="weeks"></div>
+<h2 id="week-heading"></h2>
+<table id="grid">
+  <thead><tr id="header-row"></tr></thead>
+  <tbody id="body"></tbody>
+  <tfoot><tr id="footer-row"></tr></tfoot>
+</table>
+<button type="button" id="add-row">Add row</button>
+<div>
+  <button type="button" id="save-draft">Save draft</button>
+  <button type="button" id="submit">Submit</button>
+</div>
+<div role="status" id="status"></div>
+
+<script>
+  const TRACKING = ["", "Project - ACHIEVE (Palladium)", "Project - PAS MIS - Design & Implementation", "Project - Other Work"];
+  const RATES = ["Timesheets", "Overtime"];
+  const pad = n => String(n).padStart(2, "0");
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const weekEndings = ["2026-03-01", "2026-03-08", "2026-03-15", "2026-03-22", "2026-03-29", "2026-04-05"];
+
+  // Pre-existing data: rows keyed by week ending.
+  const data = {
+    "2026-03-08": [
+      {rate: "Timesheets", tracking: "Project - ACHIEVE (Palladium)", values: {"2026-03-02": "3.00"}},
+      {rate: "Overtime", tracking: "Project - Other Work", values: {"2026-03-07": "1.50"}}
+    ]
+  };
+  let current = window.location.hash ? window.location.hash.slice(1) : "2026-03-08";
+  window.__submitClicked = false;
+  window.__draftSaved = false;
+
+  function daysOf(weekEnding) {
+    const end = new Date(weekEnding + "T00:00:00");
+    return [...Array(7).keys()].map(i => { const d = new Date(end); d.setDate(end.getDate() - 6 + i); return d; });
+  }
+  function fmtHours(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+
+  function renderTabs() {
+    const host = document.getElementById("weeks");
+    host.innerHTML = "";
+    for (const we of weekEndings) {
+      const d = new Date(we + "T00:00:00");
+      const b = document.createElement("button");
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(we === current));
+      b.textContent = `Week ending ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+      b.addEventListener("click", () => { save(); current = we; render(); });
+      host.appendChild(b);
+    }
+  }
+
+  function save() {
+    const rows = [];
+    for (const tr of document.querySelectorAll("#body tr")) {
+      const [rate, tracking] = tr.querySelectorAll("select");
+      const values = {};
+      tr.querySelectorAll("input").forEach(inp => { if (inp.value) values[inp.dataset.date] = inp.value; });
+      rows.push({rate: rate.value, tracking: tracking.value, values});
+    }
+    data[current] = rows;
+  }
+
+  function select(options, value) {
+    const s = document.createElement("select");
+    for (const o of options) { const opt = document.createElement("option"); opt.textContent = o; opt.value = o; s.appendChild(opt); }
+    s.value = value;
+    return s;
+  }
+
+  function addRow(row) {
+    const days = daysOf(current);
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td"); td1.appendChild(select(RATES, row.rate)); tr.appendChild(td1);
+    const td2 = document.createElement("td"); td2.appendChild(select(TRACKING, row.tracking)); tr.appendChild(td2);
+    for (const d of days) {
+      const td = document.createElement("td");
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.dataset.date = iso(d);
+      inp.setAttribute("aria-label", `Hours for ${DAY[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`);
+      inp.value = row.values[iso(d)] || "";
+      inp.addEventListener("change", totals);
+      inp.addEventListener("blur", totals);
+      td.appendChild(inp);
+      tr.appendChild(td);
+    }
+    const total = document.createElement("td"); total.className = "row-total"; tr.appendChild(total);
+    const action = document.createElement("td");
+    const del = document.createElement("button"); del.type = "button"; del.textContent = "Delete";
+    del.addEventListener("click", () => { tr.remove(); totals(); });
+    action.appendChild(del); tr.appendChild(action);
+    document.getElementById("body").appendChild(tr);
+  }
+
+  function totals() {
+    const days = daysOf(current);
+    const daily = days.map(() => 0);
+    let week = 0;
+    for (const tr of document.querySelectorAll("#body tr")) {
+      let rowSum = 0;
+      tr.querySelectorAll("input").forEach((inp, i) => { const v = parseFloat(inp.value) || 0; rowSum += v; daily[i] += v; });
+      tr.querySelector(".row-total").textContent = fmtHours(rowSum);
+      week += rowSum;
+    }
+    const foot = document.getElementById("footer-row");
+    foot.innerHTML = "<td>Total</td><td></td>" + daily.map(v => `<td>${fmtHours(v)}</td>`).join("") + `<td>${fmtHours(week)}</td><td></td>`;
+  }
+
+  function render() {
+    renderTabs();
+    const days = daysOf(current);
+    const end = days[6];
+    document.getElementById("week-heading").textContent = `Week ending ${end.getDate()} ${MON[end.getMonth()]} ${end.getFullYear()}`;
+    document.getElementById("header-row").innerHTML = "<th>Earnings Rate</th><th>Tracking</th>" +
+      days.map(d => `<th>${DAY[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</th>`).join("") + "<th>Total</th><th></th>";
+    document.getElementById("body").innerHTML = "";
+    for (const row of (data[current] || [])) addRow(row);
+    totals();
+  }
+
+  document.getElementById("add-row").addEventListener("click", () => { addRow({rate: "Timesheets", tracking: "", values: {}}); totals(); });
+  document.getElementById("save-draft").addEventListener("click", () => {
+    save(); window.__draftSaved = true;
+    document.getElementById("status").textContent = "Draft saved";
+  });
+  document.getElementById("submit").addEventListener("click", () => {
+    window.__submitClicked = true;
+    document.getElementById("status").textContent = "SUBMITTED";
+  });
+  render();
+</script>
+</body>
+</html>

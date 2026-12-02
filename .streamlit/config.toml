@@ -1,0 +1,13 @@
+[server]
+# Local-only: the dashboard shows personal timesheet data.
+address = "localhost"
+headless = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+serverAddress = "localhost"
+
+[theme]
+base = "light"
+primaryColor = "#13B5EA"

@@ -1,0 +1,36 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+secrets/
+*client_secret*.json
+*google_token*.json
+token.json
+credentials.json
+
+# Personal data: database, discovery reports, screenshots, browser profiles
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+browser-profile/
+playwright-report/
+test-results/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Streamlit / OS / editors
+.streamlit/secrets.toml
+.DS_Store
+.idea/
+.vscode/

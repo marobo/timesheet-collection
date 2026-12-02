@@ -1,0 +1,14 @@
+[project]
+name = "xero-timesheet-assistant"
+version = "0.1.0"
+description = "Local assistant that reconstructs monthly timesheets from GitHub and Google Calendar evidence and fills Xero drafts safely."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::pytest.PytestRemovedIn10Warning"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"

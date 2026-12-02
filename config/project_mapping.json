@@ -1,0 +1,32 @@
+{
+  "projects": [
+    {
+      "xero_name": "Project - ACHIEVE (Palladium)",
+      "github_repositories": [
+        "https://github.com/catalpainternational/sai-telegram-services"
+      ],
+      "calendar_keywords": [
+        "ACHIEVE",
+        "Liga Inan",
+        "Sai Telegram Services"
+      ],
+      "aliases": [],
+      "active": true
+    },
+    {
+      "xero_name": "Project - PAS MIS - Design & Implementation",
+      "github_repositories": [
+        "https://github.com/catalpainternational/pacific-australia-skills-mis/"
+      ],
+      "calendar_keywords": [
+        "Pacific Australia Skills MIS Design & Implementation",
+        "Pacific Australia Skills MIS",
+        "PAS MIS Design & Implementation",
+        "PAS MIS",
+        "MIS"
+      ],
+      "aliases": [],
+      "active": true
+    }
+  ]
+}
