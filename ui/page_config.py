@@ -12,7 +12,6 @@ from collectors.github import GitHubClient, GitHubCollector, GitHubError
 from collectors.google_calendar import GoogleCalendarError, revoke_local_token
 from core.mapping import ProjectMappingConfig, ProjectMappingEntry
 from services.collection import calendar_collector
-from services.projects import list_projects
 from ui.common import get_ctx, reload_ctx, safe_message, selected_month, show_config_status
 
 
@@ -100,14 +99,14 @@ def render() -> None:
 
     st.subheader("Project mappings")
     st.caption(
-        "Each Xero tracking category is a project. Repository patterns accept `org/repo`, `repo`, or wildcards "
+        "Each payroll tracking category is a project. Repository patterns accept `org/repo`, `repo`, or wildcards "
         "(`org/achieve-*`). Keywords match whole words in calendar titles (descriptions count as low confidence). "
         "Evidence matching several projects is left for manual review."
     )
     frame = pd.DataFrame(
         [
             {
-                "xero_name": p.xero_name,
+                "name": p.name,
                 "github_repositories": ", ".join(p.github_repositories),
                 "calendar_keywords": ", ".join(p.calendar_keywords),
                 "aliases": ", ".join(p.aliases),
@@ -115,14 +114,14 @@ def render() -> None:
             }
             for p in ctx.mapping.projects
         ],
-        columns=["xero_name", "github_repositories", "calendar_keywords", "aliases", "active"],
+        columns=["name", "github_repositories", "calendar_keywords", "aliases", "active"],
     )
     edited = st.data_editor(
         frame,
         num_rows="dynamic",
         key="mapping_editor",
         column_config={
-            "xero_name": st.column_config.TextColumn("Xero tracking category (exact)", required=True, width="large"),
+            "name": st.column_config.TextColumn("Project / tracking category (exact)", required=True, width="large"),
             "github_repositories": st.column_config.TextColumn("GitHub repositories"),
             "calendar_keywords": st.column_config.TextColumn("Calendar keywords"),
             "aliases": st.column_config.TextColumn("Aliases"),
@@ -134,14 +133,14 @@ def render() -> None:
         try:
             entries = [
                 ProjectMappingEntry(
-                    xero_name=str(row["xero_name"]),
+                    name=str(row["name"]),
                     github_repositories=_split(row["github_repositories"] or ""),
                     calendar_keywords=_split(row["calendar_keywords"] or ""),
                     aliases=_split(row["aliases"] or ""),
                     active=bool(row["active"]) if pd.notna(row["active"]) else True,
                 )
                 for _, row in edited.iterrows()
-                if pd.notna(row["xero_name"]) and str(row["xero_name"]).strip()
+                if pd.notna(row["name"]) and str(row["name"]).strip()
             ]
             changed = ctx.update_mapping(ProjectMappingConfig(projects=entries))
             st.success(f"Mappings saved. {changed} evidence record(s) reclassified. Regenerate proposals on the review page.")
@@ -152,27 +151,12 @@ def render() -> None:
         st.warning("Keywords shared by several projects (matches will be ambiguous): "
                    + "; ".join(f"`{k}` → {', '.join(v)}" for k, v in shared.items()))
 
-    discovered = [p for p in list_projects(ctx.db, active_only=False) if p["discovered_in_xero"]]
-    if discovered:
-        mapped = set(ctx.mapping.project_names(active_only=False))
-        st.markdown("**Tracking categories seen in Xero**")
-        st.dataframe(
-            pd.DataFrame([{"Xero name": p["xero_name"], "In mapping": p["xero_name"] in mapped,
-                           "Last seen": p["last_seen_in_xero_at"]} for p in discovered]),
-            hide_index=True,
-        )
-        missing = [p["xero_name"] for p in discovered if p["xero_name"] not in mapped]
-        if missing:
-            st.info("Not yet mapped (add rows above to use them): " + ", ".join(missing))
-    else:
-        st.info("No tracking categories discovered from Xero yet. Use **Xero automation → Inspect page**.")
-
-    st.subheader("Schedule and Xero entry format")
+    st.subheader("Schedule and hours format")
     st.markdown(
         f"- Normal working day: **{s.workday_minutes} minutes** (Monday–Friday)\n"
-        f"- Hours format typed into Xero: **{s.xero_hours_format}**"
-        + (f" with {s.xero_decimal_places} decimal places" if s.xero_hours_format == "decimal" else "")
-        + f"\n- Rounding strategy: **{s.xero_rounding_strategy}**\n"
-        f"- Week ends on weekday index **{s.xero_week_end_weekday}** (0 = Monday; planning aid only — Xero's displayed dates win)\n"
+        f"- Hours format: **{s.hours_format}**"
+        + (f" with {s.hours_decimal_places} decimal places" if s.hours_format == "decimal" else "")
+        + f"\n- Rounding strategy: **{s.hours_rounding_strategy}**\n"
+        f"- Week ends on weekday index **{s.week_end_weekday}** (0 = Monday)\n"
         "\nThese are set in `.env` (see README)."
     )

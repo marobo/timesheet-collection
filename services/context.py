@@ -15,7 +15,6 @@ from models.database import Database, init_database
 from services.allocation import AllocationPolicy, AllocationService
 from services.evidence import EvidenceService
 from services.projects import project_id_map, sync_projects
-from services.xero_browser import SelectorProfile
 
 
 @dataclass
@@ -39,7 +38,7 @@ class AppContext:
             db=db,
             mapping=mapping,
             tz=get_zone(settings.app_timezone),
-            hours=HoursFormat(settings.xero_hours_format, settings.xero_decimal_places, settings.xero_rounding_strategy),
+            hours=HoursFormat(settings.hours_format, settings.hours_decimal_places, settings.hours_rounding_strategy),
         )
 
     @property
@@ -62,9 +61,6 @@ class AppContext:
                 remainder_to_single_project=self.settings.allocation_remainder_to_single_project,
             ),
         )
-
-    def selector_profile(self) -> SelectorProfile:
-        return SelectorProfile.load(self.settings.xero_selectors_file)
 
     def update_mapping(self, mapping: ProjectMappingConfig) -> int:
         """Persist a new mapping, sync projects, and reclassify evidence."""

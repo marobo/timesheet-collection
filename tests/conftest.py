@@ -16,12 +16,12 @@ from services.context import AppContext  # noqa: E402
 MAPPING = {
     "projects": [
         {
-            "xero_name": "Project - ACHIEVE (Palladium)",
+            "name": "Project - ACHIEVE (Palladium)",
             "github_repositories": ["acme/achieve-*"],
             "calendar_keywords": ["ACHIEVE", "Liga Inan"],
         },
         {
-            "xero_name": "Project - PAS MIS - Design & Implementation",
+            "name": "Project - PAS MIS - Design & Implementation",
             "github_repositories": ["acme/pas-mis"],
             "calendar_keywords": ["PAS MIS", "MIS"],
         },
@@ -44,7 +44,6 @@ def settings(tmp_path: Path, mapping_file: Path) -> Settings:
         github_organizations=["acme"],
         database_path=tmp_path / "test.db",
         project_mapping_file=mapping_file,
-        xero_selectors_file=ROOT / "config" / "xero_selectors.json",
         google_token_file=tmp_path / "token.json",
         app_timezone="Asia/Dili",
     )
@@ -54,7 +53,3 @@ def settings(tmp_path: Path, mapping_file: Path) -> Settings:
 def ctx(settings: Settings) -> AppContext:
     return AppContext.create(settings=settings)
 
-
-@pytest.fixture
-def mock_page_url() -> str:
-    return (ROOT / "tests" / "fixtures" / "mock_xero_timesheet.html").as_uri()

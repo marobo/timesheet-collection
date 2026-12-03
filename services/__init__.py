@@ -1,1 +1,1 @@
-"""Business services: evidence, allocation, validation, and Xero automation."""
+"""Business services: evidence, allocation, and validation."""

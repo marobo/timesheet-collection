@@ -188,6 +188,22 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         CREATE INDEX ix_audit_entity ON audit_events(entity, entity_id);
         """,
     ),
+    (
+        2,
+        "remove_xero",
+        """
+        ALTER TABLE projects RENAME COLUMN xero_name TO name;
+        DELETE FROM projects
+            WHERE discovered_in_xero = 1 AND in_mapping = 0
+              AND id NOT IN (SELECT project_id FROM project_allocations)
+              AND id NOT IN (SELECT project_id FROM evidence_records WHERE project_id IS NOT NULL)
+              AND id NOT IN (SELECT project_id FROM repository_mappings)
+              AND id NOT IN (SELECT project_id FROM calendar_mappings);
+        ALTER TABLE projects DROP COLUMN discovered_in_xero;
+        ALTER TABLE projects DROP COLUMN last_seen_in_xero_at;
+        DROP TABLE xero_entry_runs;
+        """,
+    ),
 ]
 
 

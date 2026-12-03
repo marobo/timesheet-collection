@@ -249,7 +249,7 @@ def list_evidence(
     confidence: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
     sql = (
-        "SELECT e.*, COALESCE(p.xero_name, ?) AS project_name FROM evidence_records e "
+        "SELECT e.*, COALESCE(p.name, ?) AS project_name FROM evidence_records e "
         "LEFT JOIN projects p ON p.id = e.project_id WHERE e.activity_date BETWEEN ? AND ?"
     )
     params: list[Any] = [UNMAPPED, start.isoformat(), end.isoformat()]
@@ -260,7 +260,7 @@ def list_evidence(
         if project == UNMAPPED:
             sql += " AND e.project_id IS NULL"
         else:
-            sql += " AND p.xero_name = ?"
+            sql += " AND p.name = ?"
             params.append(project)
     if confidence:
         sql += f" AND e.confidence IN ({', '.join('?' * len(confidence))})"

@@ -1,4 +1,4 @@
-"""Xero Timesheet Assistant — Streamlit entry point.
+"""Timesheet Assistant — Streamlit entry point.
 
 Run with:  streamlit run app.py
 """
@@ -8,10 +8,10 @@ from __future__ import annotations
 import streamlit as st
 
 from core.settings import config_problems
-from ui import page_config, page_evidence, page_review, page_summary, page_xero
+from ui import page_config, page_evidence, page_review, page_summary
 from ui.common import get_ctx, month_picker
 
-st.set_page_config(page_title="Xero Timesheet Assistant", page_icon="🗓️", layout="wide")
+st.set_page_config(page_title="Timesheet Assistant", page_icon="🗓️", layout="wide")
 
 
 def main() -> None:
@@ -36,7 +36,6 @@ def main() -> None:
         st.Page(page_evidence.render, title="Evidence", icon="🔎", url_path="evidence"),
         st.Page(page_review.render, title="Daily review", icon="📝", url_path="review", default=True),
         st.Page(page_summary.render, title="Monthly summary", icon="📊", url_path="summary"),
-        st.Page(page_xero.render, title="Xero automation", icon="🧭", url_path="xero"),
     ]
     st.navigation(pages).run()
 

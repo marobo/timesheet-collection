@@ -1,7 +1,7 @@
 [project]
-name = "xero-timesheet-assistant"
+name = "timesheet-assistant"
 version = "0.1.0"
-description = "Local assistant that reconstructs monthly timesheets from GitHub and Google Calendar evidence and fills Xero drafts safely."
+description = "Local assistant that reconstructs monthly timesheets from GitHub and Google Calendar evidence."
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]

@@ -161,7 +161,7 @@ def test_regeneration_does_not_touch_confirmed_or_approved(ctx):
     assert MON in result.skipped_approved
 
 
-def test_edit_after_approval_revokes_and_blocks_xero(ctx):
+def test_edit_after_approval_revokes_and_blocks_entry(ctx):
     _seed(ctx)
     service = ctx.allocation
     service.generate_month(2026, 3)

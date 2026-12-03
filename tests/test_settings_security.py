@@ -13,18 +13,16 @@ TOKEN = "ghp_testtoken0123456789abcdefghijkl"
 
 def test_csv_lists_weekday_and_paths(tmp_path):
     s = Settings(_env_file=None, github_organizations="acme, acme-labs ,", google_calendar_ids="primary,team",
-                 xero_week_end_weekday="sunday", database_path="data/x.db")
+                 week_end_weekday="sunday", database_path="data/x.db")
     assert s.github_organizations == ["acme", "acme-labs"]
     assert s.google_calendar_ids == ["primary", "team"]
-    assert s.xero_week_end_weekday == 6
+    assert s.week_end_weekday == 6
     assert s.database_path.is_absolute()
 
 
 @pytest.mark.parametrize("field, value", [
     ("app_timezone", "Not/AZone"),
-    ("xero_timesheet_url", "http://payroll.xero.com/x"),
-    ("xero_timesheet_url", "https://evil.example.com/xero.com"),
-    ("xero_decimal_places", 7),
+    ("hours_decimal_places", 7),
 ])
 def test_invalid_settings_rejected(field, value):
     with pytest.raises(ValueError):
@@ -54,7 +52,7 @@ def test_dashboard_overrides_layer_on_env(tmp_path):
 
 def test_secrets_cannot_be_stored_in_database(tmp_path):
     db = init_database(tmp_path / "s.db")
-    for key in ("github_token", "client_secret", "xero_password", "session_cookie"):
+    for key in ("github_token", "client_secret", "payroll_password", "session_cookie"):
         with pytest.raises(ValueError):
             db.set_app_setting(key, "x")
 
@@ -86,9 +84,46 @@ def test_schema_has_no_secret_columns(ctx):
 def test_migrations_are_idempotent(tmp_path):
     db = init_database(tmp_path / "m.db")
     assert db.migrate() == []
-    assert db.schema_version() == 1
+    assert db.schema_version() == 2
     expected = {"projects", "repository_mappings", "calendar_mappings", "evidence_records", "daily_allocations",
-                "project_allocations", "workday_exceptions", "collection_runs", "approval_records", "xero_entry_runs",
+                "project_allocations", "workday_exceptions", "collection_runs", "approval_records",
                 "audit_events"}
     tables = {r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type='table'")}
     assert expected <= tables
+
+
+def test_legacy_xero_env_names_still_accepted(monkeypatch):
+    monkeypatch.setenv("XERO_HOURS_FORMAT", "hhmm")
+    monkeypatch.setenv("XERO_DECIMAL_PLACES", "3")
+    monkeypatch.setenv("XERO_ROUNDING_STRATEGY", "per_entry")
+    monkeypatch.setenv("XERO_WEEK_END_WEEKDAY", "saturday")
+    s = Settings(_env_file=None)
+    assert (s.hours_format, s.hours_decimal_places, s.hours_rounding_strategy, s.week_end_weekday) == (
+        "hhmm", 3, "per_entry", 5)
+    monkeypatch.setenv("HOURS_FORMAT", "decimal")
+    assert Settings(_env_file=None).hours_format == "decimal"
+
+
+def test_migration_from_v1_renames_and_drops_xero(tmp_path):
+    import sqlite3
+
+    from models.database import MIGRATIONS, Database
+
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)")
+    conn.executescript(MIGRATIONS[0][2])
+    conn.execute("INSERT INTO schema_migrations VALUES (1, 'initial_schema', 'x')")
+    conn.execute("INSERT INTO projects(xero_name, created_at, updated_at) VALUES ('Kept', 'x', 'x')")
+    conn.execute("INSERT INTO projects(xero_name, active, in_mapping, discovered_in_xero, created_at, updated_at) "
+                 "VALUES ('Seen only in Xero', 0, 0, 1, 'x', 'x')")
+    conn.commit()
+    conn.close()
+
+    db = Database(path)
+    assert db.migrate() == [2]
+    assert [r["name"] for r in db.query("SELECT name FROM projects")] == ["Kept"]
+    columns = {c["name"] for c in db.query("PRAGMA table_info(projects)")}
+    assert not {c for c in columns if "xero" in c}
+    tables = {r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "xero_entry_runs" not in tables

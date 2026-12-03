@@ -30,8 +30,8 @@ def codes(issues):
     return {i.code for i in issues if i.severity == "error"}
 
 
-def check(record, xero=VALID, hours=HoursFormat()):
-    return validate_day(record, valid_projects=VALID, xero_projects=xero, hours=hours)
+def check(record, hours=HoursFormat()):
+    return validate_day(record, valid_projects=VALID, hours=hours)
 
 
 def test_exact_470_is_valid():
@@ -61,11 +61,8 @@ def test_duplicate_project_in_day():
     assert "duplicate_project" in codes(check(day([(A, 235), (A, 235)])))
 
 
-def test_unknown_and_unverified_projects():
+def test_unknown_project():
     assert "unknown_project" in codes(check(day([("Made up", 470)])))
-    assert "not_in_xero" in codes(check(day([(A, 470)]), xero={B}))
-    warnings = {i.code for i in check(day([(A, 470)]), xero=None)}
-    assert "xero_unverified" in warnings
 
 
 def test_weekend_rules():
@@ -98,10 +95,10 @@ def test_expected_for_day():
 def test_month_duplicate_date_and_summary():
     d1 = day([(A, 470)], status="approved")
     d2 = day([(A, 470)], status="approved")
-    per_day, month_issues = validate_month([d1, d2], valid_projects=VALID, xero_projects=VALID, hours=HoursFormat())
+    per_day, month_issues = validate_month([d1, d2], valid_projects=VALID, hours=HoursFormat())
     assert {i.code for i in month_issues} == {"duplicate_date"}
     summary = summarize_month([d1, d2], per_day, month_issues)
-    assert not summary.ready_for_xero
+    assert not summary.ready_for_entry
 
 
 def test_summary_ready_when_all_days_approved():
@@ -110,9 +107,9 @@ def test_summary_ready_when_all_days_approved():
         day([], d=SAT, day_type="weekend", expected=0),
         day([], d=date(2026, 3, 3), day_type="exception", expected=0, status="approved", desc="Public holiday"),
     ]
-    per_day, month_issues = validate_month(days, valid_projects=VALID, xero_projects=VALID, hours=HoursFormat())
+    per_day, month_issues = validate_month(days, valid_projects=VALID, hours=HoursFormat())
     summary = summarize_month(days, per_day, month_issues)
-    assert summary.ready_for_xero
+    assert summary.ready_for_entry
     assert summary.totals_by_project == {A: 300, B: 170}
     assert summary.exception_days == 1
     assert summary.total_minutes == 470

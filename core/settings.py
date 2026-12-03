@@ -11,9 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
-from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from core.timeutils import DEFAULT_TIMEZONE, DEFAULT_WORKDAY_MINUTES, WEEKDAY_NAMES, get_zone
@@ -62,20 +61,22 @@ class Settings(BaseSettings):
     google_calendar_ids: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["primary"])
 
     app_timezone: str = DEFAULT_TIMEZONE
-    xero_timesheet_url: str = "https://payroll.xero.com/EmployeePortal/Timesheet/Details/64288732"
 
     database_path: Path = PROJECT_ROOT / "data" / "timesheet.db"
     project_mapping_file: Path = PROJECT_ROOT / "config" / "project_mapping.json"
-    xero_selectors_file: Path = PROJECT_ROOT / "config" / "xero_selectors.json"
-    discovery_output_dir: Path = PROJECT_ROOT / "data" / "discovery"
 
     workday_minutes: int = Field(DEFAULT_WORKDAY_MINUTES, gt=0, le=24 * 60)
-    xero_hours_format: Literal["decimal", "hhmm"] = "decimal"
-    xero_decimal_places: int = Field(2, ge=0, le=4)
-    xero_rounding_strategy: Literal["balance_daily", "per_entry"] = "balance_daily"
-    xero_week_end_weekday: int = 6
-    xero_persist_browser_profile: bool = False
-    browser_profile_dir: Path = PROJECT_ROOT / "data" / "browser-profile"
+    # Legacy XERO_* environment variable names are still accepted.
+    hours_format: Literal["decimal", "hhmm"] = Field(
+        "decimal", validation_alias=AliasChoices("hours_format", "xero_hours_format")
+    )
+    hours_decimal_places: int = Field(
+        2, ge=0, le=4, validation_alias=AliasChoices("hours_decimal_places", "xero_decimal_places")
+    )
+    hours_rounding_strategy: Literal["balance_daily", "per_entry"] = Field(
+        "balance_daily", validation_alias=AliasChoices("hours_rounding_strategy", "xero_rounding_strategy")
+    )
+    week_end_weekday: int = Field(6, validation_alias=AliasChoices("week_end_weekday", "xero_week_end_weekday"))
 
     allocation_use_calendar_durations: bool = True
     allocation_remainder_to_single_project: bool = True
@@ -90,9 +91,6 @@ class Settings(BaseSettings):
         "google_token_file",
         "database_path",
         "project_mapping_file",
-        "xero_selectors_file",
-        "discovery_output_dir",
-        "browser_profile_dir",
         mode="after",
     )
     @classmethod
@@ -108,15 +106,7 @@ class Settings(BaseSettings):
         get_zone(value)
         return value
 
-    @field_validator("xero_timesheet_url")
-    @classmethod
-    def _valid_xero_url(cls, value: str) -> str:
-        parsed = urlparse(value)
-        if parsed.scheme != "https" or not (parsed.hostname or "").endswith("xero.com"):
-            raise ValueError("XERO_TIMESHEET_URL must be an https://*.xero.com URL")
-        return value
-
-    @field_validator("xero_week_end_weekday", mode="before")
+    @field_validator("week_end_weekday", mode="before")
     @classmethod
     def _weekday(cls, value: Any) -> Any:
         if isinstance(value, str) and not value.strip().isdigit():
@@ -128,11 +118,11 @@ class Settings(BaseSettings):
             raise ValueError(f"Unknown weekday '{value}'")
         return value
 
-    @field_validator("xero_week_end_weekday")
+    @field_validator("week_end_weekday")
     @classmethod
     def _weekday_range(cls, value: int) -> int:
         if not 0 <= value <= 6:
-            raise ValueError("XERO_WEEK_END_WEEKDAY must be 0-6 (Monday=0) or a weekday name")
+            raise ValueError("WEEK_END_WEEKDAY must be 0-6 (Monday=0) or a weekday name")
         return value
 
     @property
@@ -199,8 +189,6 @@ def config_problems(settings: Settings) -> list[ConfigIssue]:
             load_mapping(settings.project_mapping_file)
         except ValueError as exc:
             issues.append(ConfigIssue("error", "Mapping", f"Project mapping is invalid: {exc}"))
-    if not settings.xero_selectors_file.is_file():
-        issues.append(ConfigIssue("error", "Xero", f"Xero selector profile missing: {settings.xero_selectors_file}"))
     if settings.workday_minutes != DEFAULT_WORKDAY_MINUTES:
         issues.append(
             ConfigIssue("warning", "Schedule", f"WORKDAY_MINUTES is {settings.workday_minutes}, not the standard 470.")

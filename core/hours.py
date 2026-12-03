@@ -1,13 +1,12 @@
-"""Conversion between integer minutes and the hour format typed into Xero.
+"""Conversion between integer minutes and the hour text used in timesheets.
 
-The Xero Employee Portal input format has not been verified against the live
-page by this code. The format is therefore configurable:
+The format is configurable (``HOURS_FORMAT``):
 
 * ``decimal`` (default): decimal hours with ``decimal_places`` places, e.g.
   470 minutes -> ``7.83`` at two places. 470 minutes is *not* exactly
   representable in two decimal places (7.8333...), so every conversion reports
   whether it is exact.
-* ``hhmm``: ``7:50``. Only use this if discovery confirms Xero accepts it.
+* ``hhmm``: ``7:50``.
 
 Rounding uses ROUND_HALF_UP on exact Decimal arithmetic. No floats are used.
 """
@@ -66,7 +65,7 @@ def balance_to_daily_total(minutes_list: list[int], places: int = 2) -> list[Dec
     Uses the largest-remainder method: entries are first truncated, then the
     remaining quanta are given to the entries with the largest remainders.
     The integer minutes themselves are never changed; only their decimal
-    representation is chosen so Xero's daily total matches.
+    representation is chosen so the rounded daily total matches.
     """
     for value in minutes_list:
         require_int_minutes(value)
@@ -84,7 +83,7 @@ def balance_to_daily_total(minutes_list: list[int], places: int = 2) -> list[Dec
 
 @dataclass(frozen=True)
 class EntryValue:
-    """A single value prepared for typing into Xero."""
+    """A single value prepared for timesheet entry."""
 
     minutes: int
     text: str
@@ -131,7 +130,7 @@ class HoursFormat:
         return self.format_minutes(total_minutes).text
 
     def parse(self, text: str | None) -> Decimal | None:
-        """Parse a value read from Xero into Decimal *hours*. Blank -> None."""
+        """Parse an hours value into Decimal *hours*. Blank -> None."""
         if text is None:
             return None
         cleaned = text.strip().replace(",", "")
