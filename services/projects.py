@@ -20,13 +20,13 @@ def sync_projects(db: Database, config: ProjectMappingConfig) -> dict[str, int]:
         conn.execute("UPDATE projects SET in_mapping = 0, active = 0, updated_at = ?", (now,))
         for entry in config.projects:
             conn.execute(
-                "INSERT INTO projects(xero_name, aliases_json, active, in_mapping, created_at, updated_at) "
-                "VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT(xero_name) DO UPDATE SET "
+                "INSERT INTO projects(name, aliases_json, active, in_mapping, created_at, updated_at) "
+                "VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT(name) DO UPDATE SET "
                 "aliases_json = excluded.aliases_json, active = excluded.active, in_mapping = 1, updated_at = excluded.updated_at",
-                (entry.xero_name, dumps(entry.aliases), int(entry.active), now, now),
+                (entry.name, dumps(entry.aliases), int(entry.active), now, now),
             )
-            pid = conn.execute("SELECT id FROM projects WHERE xero_name = ?", (entry.xero_name,)).fetchone()["id"]
-            ids[entry.xero_name] = pid
+            pid = conn.execute("SELECT id FROM projects WHERE name = ?", (entry.name,)).fetchone()["id"]
+            ids[entry.name] = pid
             conn.execute("DELETE FROM repository_mappings WHERE project_id = ?", (pid,))
             conn.execute("DELETE FROM calendar_mappings WHERE project_id = ?", (pid,))
             for pattern in entry.github_repositories:
@@ -51,9 +51,9 @@ def list_projects(db: Database, *, active_only: bool = True) -> list[dict[str, A
     sql = "SELECT * FROM projects"
     if active_only:
         sql += " WHERE active = 1"
-    return db.query(sql + " ORDER BY xero_name")
+    return db.query(sql + " ORDER BY name")
 
 
 def project_id_map(db: Database, *, active_only: bool = False) -> dict[str, int]:
-    return {row["xero_name"]: row["id"] for row in list_projects(db, active_only=active_only)}
+    return {row["name"]: row["id"] for row in list_projects(db, active_only=active_only)}
 

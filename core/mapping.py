@@ -1,7 +1,7 @@
 """Project mapping configuration and evidence classification.
 
 ``config/project_mapping.json`` is the editable source of truth for which
-Xero tracking category ("project") GitHub repositories and calendar keywords
+payroll tracking category ("project") GitHub repositories and calendar keywords
 belong to. Classification is deliberately conservative: a record is only
 assigned to a project when exactly one project matches. Multiple matches are
 ``ambiguous`` and no match is ``unmapped``; both require manual review.
@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, Field, ValidationError, field_validator, model_validator
 
 UNMAPPED = "Unmapped"
 
@@ -38,18 +38,19 @@ def _clean_list(values: list[str]) -> list[str]:
 
 
 class ProjectMappingEntry(BaseModel):
-    xero_name: str = Field(min_length=1)
+    # ``xero_name`` is the legacy key and is still accepted when reading mapping files.
+    name: str = Field(min_length=1, validation_alias=AliasChoices("name", "xero_name"))
     github_repositories: list[str] = Field(default_factory=list)
     calendar_keywords: list[str] = Field(default_factory=list)
     aliases: list[str] = Field(default_factory=list)
     active: bool = True
 
-    @field_validator("xero_name")
+    @field_validator("name")
     @classmethod
     def _strip_name(cls, value: str) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("xero_name must not be blank")
+            raise ValueError("name must not be blank")
         if value.casefold() == UNMAPPED.casefold():
             raise ValueError(f"'{UNMAPPED}' is reserved and cannot be a project name")
         return value
@@ -68,25 +69,25 @@ class ProjectMappingConfig(BaseModel):
         names: set[str] = set()
         repos: dict[str, str] = {}
         for project in self.projects:
-            key = project.xero_name.casefold()
+            key = project.name.casefold()
             if key in names:
-                raise ValueError(f"Duplicate project '{project.xero_name}'")
+                raise ValueError(f"Duplicate project '{project.name}'")
             names.add(key)
             for repo in project.github_repositories:
                 repo_key = repo.casefold()
-                if repo_key in repos and repos[repo_key] != project.xero_name:
+                if repo_key in repos and repos[repo_key] != project.name:
                     raise ValueError(
-                        f"Repository pattern '{repo}' is mapped to both '{repos[repo_key]}' and '{project.xero_name}'"
+                        f"Repository pattern '{repo}' is mapped to both '{repos[repo_key]}' and '{project.name}'"
                     )
-                repos[repo_key] = project.xero_name
+                repos[repo_key] = project.name
         return self
 
     def project_names(self, *, active_only: bool = True) -> list[str]:
-        return [p.xero_name for p in self.projects if p.active or not active_only]
+        return [p.name for p in self.projects if p.active or not active_only]
 
-    def get(self, xero_name: str) -> ProjectMappingEntry | None:
+    def get(self, name: str) -> ProjectMappingEntry | None:
         for project in self.projects:
-            if project.xero_name == xero_name:
+            if project.name == name:
                 return project
         return None
 
@@ -95,7 +96,7 @@ class ProjectMappingConfig(BaseModel):
         usage: dict[str, list[str]] = {}
         for project in self.projects:
             for kw in project.calendar_keywords + project.aliases:
-                usage.setdefault(kw.casefold(), []).append(project.xero_name)
+                usage.setdefault(kw.casefold(), []).append(project.name)
         return {k: sorted(set(v)) for k, v in usage.items() if len(set(v)) > 1}
 
 
@@ -149,7 +150,7 @@ class Classifier:
             if not project.active:
                 continue
             for kw in project.calendar_keywords + project.aliases:
-                self._keywords.append((project.xero_name, kw, _keyword_regex(kw)))
+                self._keywords.append((project.name, kw, _keyword_regex(kw)))
 
     def classify_repository(self, full_name: str) -> ClassificationResult:
         """Classify a GitHub repository (``org/repo``)."""
@@ -163,7 +164,7 @@ class Classifier:
                 pat = pattern.casefold()
                 target = full if "/" in pat else short
                 if fnmatch.fnmatchcase(target, pat):
-                    matches.setdefault(project.xero_name, pattern)
+                    matches.setdefault(project.name, pattern)
         if len(matches) == 1:
             project, pattern = next(iter(matches.items()))
             return ClassificationResult(project, "mapped", "high", f"Repository matches mapping '{pattern}'", (project,))

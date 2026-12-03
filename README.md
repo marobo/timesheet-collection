@@ -102,13 +102,13 @@ Activity is always filtered by the login that owns the token (`GET /user`), not 
 
 ### 4. Project mapping
 
-Edit `config/project_mapping.json` (or use the **Configuration** page). Each project's `xero_name` is the project name shown in the dashboard; use the exact tracking-category name from your payroll timesheet:
+Edit `config/project_mapping.json` (or use the **Configuration** page). Each project's `name` is the project name shown in the dashboard; use the exact tracking-category name from your payroll timesheet:
 
 ```json
 {
   "projects": [
     {
-      "xero_name": "Project - Example",
+      "name": "Project - Example",
       "github_repositories": ["my-org/example-api", "my-org/example-*"],
       "calendar_keywords": ["Example", "EX"],
       "aliases": [],
@@ -170,9 +170,9 @@ The tests need no GitHub or Google credentials. The API tests use mocked HTTP an
 470 minutes is 7.8333… hours, which is not exactly representable with two decimal places. The app therefore:
 
 - Converts with exact `Decimal` arithmetic and ROUND_HALF_UP (`470 → 7.83`).
-- Uses `XERO_ROUNDING_STRATEGY=balance_daily` by default. Entries are rounded so that they sum to the rounded daily total. For example, 235 + 235 minutes becomes `3.92 + 3.91 = 7.83` rather than `3.92 + 3.92 = 7.84`. Integer minutes are never changed, and every adjusted entry is flagged in validation.
+- Uses `HOURS_ROUNDING_STRATEGY=balance_daily` by default. Entries are rounded so that they sum to the rounded daily total. For example, 235 + 235 minutes becomes `3.92 + 3.91 = 7.83` rather than `3.92 + 3.92 = 7.84`. Integer minutes are never changed, and every adjusted entry is flagged in validation.
 - With `per_entry`, entries are rounded independently, and any drift in the daily total becomes a validation error.
-- Supports `XERO_HOURS_FORMAT=hhmm` (`7:50`). Set `XERO_DECIMAL_PLACES` to the number of decimal places your payroll system uses.
+- Supports `HOURS_FORMAT=hhmm` (`7:50`). Set `HOURS_DECIMAL_PLACES` to the number of decimal places your payroll system uses.
 
 ## Troubleshooting
 
@@ -207,6 +207,15 @@ The tests need no GitHub or Google credentials. The API tests use mocked HTTP an
 - If days look shifted after changing the timezone, collect evidence again and regenerate proposals.
 
 ## Configuration reference
+
+### Upgrading from the Xero version
+
+Older setups keep working without changes:
+
+- Mapping files that still use the `xero_name` key are read as `name`. The file is rewritten with `name` the next time you save mappings on the **Configuration** page.
+- The old environment variables `XERO_HOURS_FORMAT`, `XERO_DECIMAL_PLACES`, `XERO_ROUNDING_STRATEGY`, and `XERO_WEEK_END_WEEKDAY` are still accepted. The new names (`HOURS_FORMAT`, `HOURS_DECIMAL_PLACES`, `HOURS_ROUNDING_STRATEGY`, `WEEK_END_WEEKDAY`) win if both are set.
+- On first start, database migration 2 renames `projects.xero_name` to `name`, drops the Xero-only columns and the `xero_entry_runs` table, and removes projects that were only ever seen on the Xero page and never used. Back up `data/timesheet.db` first if you want to keep the old Xero run history.
+
 
 All variables are listed with comments in `.env.example`. Organizations, username, the issues toggle, calendars, and timezone can also be changed on the **Configuration** page. Those values are stored in the `app_settings` table, and secrets are rejected there. Settings that are passed explicitly (for example in tests) take precedence over dashboard values, which take precedence over `.env`.
 

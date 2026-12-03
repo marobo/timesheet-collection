@@ -9,7 +9,7 @@ Two values are kept strictly separate for every project/day:
   derived from counts of commits, pull requests, events, or lines of code.
   When duration is uncertain it is ``None``.
 * ``confirmed_minutes`` — what the user has confirmed. Only confirmed values
-  are validated, approved, and eligible for Xero entry.
+  are validated, approved, and eligible for timesheet entry.
 """
 
 from __future__ import annotations
@@ -287,10 +287,10 @@ class AllocationService:
 
     # -- lookups ------------------------------------------------------------
     def _project_ids(self) -> dict[str, int]:
-        return {p["xero_name"]: p["id"] for p in list_projects(self.db, active_only=False)}
+        return {p["name"]: p["id"] for p in list_projects(self.db, active_only=False)}
 
     def active_project_names(self) -> set[str]:
-        return {p["xero_name"] for p in list_projects(self.db, active_only=True)}
+        return {p["name"] for p in list_projects(self.db, active_only=True)}
 
     def exception_for(self, work_date: date) -> dict[str, Any] | None:
         return self.db.query_one("SELECT * FROM workday_exceptions WHERE work_date = ?", (work_date.isoformat(),))
@@ -416,8 +416,8 @@ class AllocationService:
 
     def _lines(self, day_id: int) -> list[dict[str, Any]]:
         return self.db.query(
-            "SELECT pa.*, p.xero_name AS project FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
-            "WHERE pa.daily_allocation_id = ? ORDER BY p.xero_name",
+            "SELECT pa.*, p.name AS project FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
+            "WHERE pa.daily_allocation_id = ? ORDER BY p.name",
             (day_id,),
         )
 
@@ -463,7 +463,7 @@ class AllocationService:
     # -- edits ----------------------------------------------------------------
     def _revoke(self, conn: Any, day_row: dict[str, Any], reason: str) -> None:
         lines = conn.execute(
-            "SELECT p.xero_name, pa.confirmed_minutes FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
+            "SELECT p.name, pa.confirmed_minutes FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
             "WHERE pa.daily_allocation_id = ?", (day_row["id"],)
         ).fetchall()
         conn.execute(
@@ -486,7 +486,7 @@ class AllocationService:
                          (utcnow_iso(), day_row["id"]))
 
     def _project_id(self, conn: Any, project: str) -> int:
-        row = conn.execute("SELECT id, active FROM projects WHERE xero_name = ?", (project,)).fetchone()
+        row = conn.execute("SELECT id, active FROM projects WHERE name = ?", (project,)).fetchone()
         if row is None or not row["active"]:
             raise ValueError(f"'{project}' is not an active project in the mapping")
         return int(row["id"])
@@ -536,7 +536,7 @@ class AllocationService:
             day_row = self._ensure_day(conn, work_date)
             row = conn.execute(
                 "SELECT pa.* FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
-                "WHERE pa.daily_allocation_id = ? AND p.xero_name = ?", (day_row["id"], project)
+                "WHERE pa.daily_allocation_id = ? AND p.name = ?", (day_row["id"], project)
             ).fetchone()
             if row is None:
                 return
@@ -550,7 +550,7 @@ class AllocationService:
         with self.db.connect() as conn:
             day_row = self._ensure_day(conn, work_date)
             rows = conn.execute(
-                "SELECT pa.id, p.xero_name, pa.proposed_minutes FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
+                "SELECT pa.id, p.name, pa.proposed_minutes FROM project_allocations pa JOIN projects p ON p.id = pa.project_id "
                 "WHERE pa.daily_allocation_id = ? AND pa.confirmed_minutes IS NULL AND pa.proposed_minutes IS NOT NULL",
                 (day_row["id"],),
             ).fetchall()
@@ -560,7 +560,7 @@ class AllocationService:
             if rows:
                 self._mark_edited(conn, day_row, "Accepted proposals")
                 self.db.audit(conn, "daily_allocations", work_date.isoformat(), "proposals_accepted",
-                              {"projects": {r["xero_name"]: r["proposed_minutes"] for r in rows}})
+                              {"projects": {r["name"]: r["proposed_minutes"] for r in rows}})
             return len(rows)
 
     def approve_day(self, work_date: date) -> list[ValidationIssue]:

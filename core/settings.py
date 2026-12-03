@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from core.timeutils import DEFAULT_TIMEZONE, DEFAULT_WORKDAY_MINUTES, WEEKDAY_NAMES, get_zone
@@ -66,10 +66,17 @@ class Settings(BaseSettings):
     project_mapping_file: Path = PROJECT_ROOT / "config" / "project_mapping.json"
 
     workday_minutes: int = Field(DEFAULT_WORKDAY_MINUTES, gt=0, le=24 * 60)
-    xero_hours_format: Literal["decimal", "hhmm"] = "decimal"
-    xero_decimal_places: int = Field(2, ge=0, le=4)
-    xero_rounding_strategy: Literal["balance_daily", "per_entry"] = "balance_daily"
-    xero_week_end_weekday: int = 6
+    # Legacy XERO_* environment variable names are still accepted.
+    hours_format: Literal["decimal", "hhmm"] = Field(
+        "decimal", validation_alias=AliasChoices("hours_format", "xero_hours_format")
+    )
+    hours_decimal_places: int = Field(
+        2, ge=0, le=4, validation_alias=AliasChoices("hours_decimal_places", "xero_decimal_places")
+    )
+    hours_rounding_strategy: Literal["balance_daily", "per_entry"] = Field(
+        "balance_daily", validation_alias=AliasChoices("hours_rounding_strategy", "xero_rounding_strategy")
+    )
+    week_end_weekday: int = Field(6, validation_alias=AliasChoices("week_end_weekday", "xero_week_end_weekday"))
 
     allocation_use_calendar_durations: bool = True
     allocation_remainder_to_single_project: bool = True
@@ -99,7 +106,7 @@ class Settings(BaseSettings):
         get_zone(value)
         return value
 
-    @field_validator("xero_week_end_weekday", mode="before")
+    @field_validator("week_end_weekday", mode="before")
     @classmethod
     def _weekday(cls, value: Any) -> Any:
         if isinstance(value, str) and not value.strip().isdigit():
@@ -111,11 +118,11 @@ class Settings(BaseSettings):
             raise ValueError(f"Unknown weekday '{value}'")
         return value
 
-    @field_validator("xero_week_end_weekday")
+    @field_validator("week_end_weekday")
     @classmethod
     def _weekday_range(cls, value: int) -> int:
         if not 0 <= value <= 6:
-            raise ValueError("XERO_WEEK_END_WEEKDAY must be 0-6 (Monday=0) or a weekday name")
+            raise ValueError("WEEK_END_WEEKDAY must be 0-6 (Monday=0) or a weekday name")
         return value
 
     @property

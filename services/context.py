@@ -38,7 +38,7 @@ class AppContext:
             db=db,
             mapping=mapping,
             tz=get_zone(settings.app_timezone),
-            hours=HoursFormat(settings.xero_hours_format, settings.xero_decimal_places, settings.xero_rounding_strategy),
+            hours=HoursFormat(settings.hours_format, settings.hours_decimal_places, settings.hours_rounding_strategy),
         )
 
     @property

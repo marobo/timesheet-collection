@@ -99,14 +99,14 @@ def render() -> None:
 
     st.subheader("Project mappings")
     st.caption(
-        "Each Xero tracking category is a project. Repository patterns accept `org/repo`, `repo`, or wildcards "
+        "Each payroll tracking category is a project. Repository patterns accept `org/repo`, `repo`, or wildcards "
         "(`org/achieve-*`). Keywords match whole words in calendar titles (descriptions count as low confidence). "
         "Evidence matching several projects is left for manual review."
     )
     frame = pd.DataFrame(
         [
             {
-                "xero_name": p.xero_name,
+                "name": p.name,
                 "github_repositories": ", ".join(p.github_repositories),
                 "calendar_keywords": ", ".join(p.calendar_keywords),
                 "aliases": ", ".join(p.aliases),
@@ -114,14 +114,14 @@ def render() -> None:
             }
             for p in ctx.mapping.projects
         ],
-        columns=["xero_name", "github_repositories", "calendar_keywords", "aliases", "active"],
+        columns=["name", "github_repositories", "calendar_keywords", "aliases", "active"],
     )
     edited = st.data_editor(
         frame,
         num_rows="dynamic",
         key="mapping_editor",
         column_config={
-            "xero_name": st.column_config.TextColumn("Xero tracking category (exact)", required=True, width="large"),
+            "name": st.column_config.TextColumn("Project / tracking category (exact)", required=True, width="large"),
             "github_repositories": st.column_config.TextColumn("GitHub repositories"),
             "calendar_keywords": st.column_config.TextColumn("Calendar keywords"),
             "aliases": st.column_config.TextColumn("Aliases"),
@@ -133,14 +133,14 @@ def render() -> None:
         try:
             entries = [
                 ProjectMappingEntry(
-                    xero_name=str(row["xero_name"]),
+                    name=str(row["name"]),
                     github_repositories=_split(row["github_repositories"] or ""),
                     calendar_keywords=_split(row["calendar_keywords"] or ""),
                     aliases=_split(row["aliases"] or ""),
                     active=bool(row["active"]) if pd.notna(row["active"]) else True,
                 )
                 for _, row in edited.iterrows()
-                if pd.notna(row["xero_name"]) and str(row["xero_name"]).strip()
+                if pd.notna(row["name"]) and str(row["name"]).strip()
             ]
             changed = ctx.update_mapping(ProjectMappingConfig(projects=entries))
             st.success(f"Mappings saved. {changed} evidence record(s) reclassified. Regenerate proposals on the review page.")
@@ -154,9 +154,9 @@ def render() -> None:
     st.subheader("Schedule and hours format")
     st.markdown(
         f"- Normal working day: **{s.workday_minutes} minutes** (Monday–Friday)\n"
-        f"- Hours format: **{s.xero_hours_format}**"
-        + (f" with {s.xero_decimal_places} decimal places" if s.xero_hours_format == "decimal" else "")
-        + f"\n- Rounding strategy: **{s.xero_rounding_strategy}**\n"
-        f"- Week ends on weekday index **{s.xero_week_end_weekday}** (0 = Monday)\n"
+        f"- Hours format: **{s.hours_format}**"
+        + (f" with {s.hours_decimal_places} decimal places" if s.hours_format == "decimal" else "")
+        + f"\n- Rounding strategy: **{s.hours_rounding_strategy}**\n"
+        f"- Week ends on weekday index **{s.week_end_weekday}** (0 = Monday)\n"
         "\nThese are set in `.env` (see README)."
     )

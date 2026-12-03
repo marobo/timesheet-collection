@@ -25,15 +25,15 @@ def test_repository_mapping(classifier):
 
 def test_repository_short_name_pattern():
     config = ProjectMappingConfig.model_validate(
-        {"projects": [{"xero_name": "X", "github_repositories": ["tools"]}]}
+        {"projects": [{"name": "X", "github_repositories": ["tools"]}]}
     )
     assert Classifier(config).classify_repository("any-org/tools").project == "X"
 
 
 def test_ambiguous_repository_is_not_assigned():
     config = ProjectMappingConfig.model_validate(
-        {"projects": [{"xero_name": "X", "github_repositories": ["acme/*"]},
-                      {"xero_name": "Y", "github_repositories": ["acme/api"]}]}
+        {"projects": [{"name": "X", "github_repositories": ["acme/*"]},
+                      {"name": "Y", "github_repositories": ["acme/api"]}]}
     )
     result = Classifier(config).classify_repository("acme/api")
     assert result.classification == "ambiguous"
@@ -62,26 +62,26 @@ def test_description_only_match_is_low_confidence(classifier):
 
 def test_inactive_project_not_matched():
     config = ProjectMappingConfig.model_validate(
-        {"projects": [{"xero_name": "X", "calendar_keywords": ["foo"], "active": False}]}
+        {"projects": [{"name": "X", "calendar_keywords": ["foo"], "active": False}]}
     )
     assert Classifier(config).classify_text("foo").project is None
 
 
 def test_config_validation():
     with pytest.raises(ValueError):
-        ProjectMappingConfig.model_validate({"projects": [{"xero_name": "X"}, {"xero_name": "x"}]})
+        ProjectMappingConfig.model_validate({"projects": [{"name": "X"}, {"name": "x"}]})
     with pytest.raises(ValueError):
-        ProjectMappingConfig.model_validate({"projects": [{"xero_name": UNMAPPED}]})
+        ProjectMappingConfig.model_validate({"projects": [{"name": UNMAPPED}]})
     with pytest.raises(ValueError):
         ProjectMappingConfig.model_validate(
-            {"projects": [{"xero_name": "X", "github_repositories": ["a/b"]},
-                          {"xero_name": "Y", "github_repositories": ["a/b"]}]}
+            {"projects": [{"name": "X", "github_repositories": ["a/b"]},
+                          {"name": "Y", "github_repositories": ["a/b"]}]}
         )
 
 
 def test_shared_keywords_reported():
     config = ProjectMappingConfig.model_validate(
-        {"projects": [{"xero_name": "X", "calendar_keywords": ["MIS"]}, {"xero_name": "Y", "calendar_keywords": ["mis"]}]}
+        {"projects": [{"name": "X", "calendar_keywords": ["MIS"]}, {"name": "Y", "calendar_keywords": ["mis"]}]}
     )
     assert config.shared_keywords() == {"mis": ["X", "Y"]}
 
@@ -102,3 +102,13 @@ def test_shipped_mapping_file_is_valid():
     config = load_mapping(PROJECT_ROOT / "config" / "project_mapping.json")
     assert A in config.project_names()
     assert json.loads((PROJECT_ROOT / "config" / "project_mapping.json").read_text())["projects"]
+
+
+def test_legacy_xero_name_key_is_accepted_and_saved_as_name(tmp_path):
+    path = tmp_path / "m.json"
+    path.write_text(json.dumps({"projects": [{"xero_name": "Legacy", "github_repositories": ["a/b"]}]}), encoding="utf-8")
+    config = load_mapping(path)
+    assert config.project_names() == ["Legacy"]
+    save_mapping(path, config)
+    saved = json.loads(path.read_text(encoding="utf-8"))["projects"][0]
+    assert saved["name"] == "Legacy" and "xero_name" not in saved

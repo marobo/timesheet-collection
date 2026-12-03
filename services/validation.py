@@ -1,7 +1,7 @@
 """Daily and monthly validation of confirmed allocations.
 
 Validation never changes data. It reports issues; errors block approval and
-Xero entry, warnings are shown for the user's judgement.
+timesheet entry, warnings are shown for the user's judgement.
 """
 
 from __future__ import annotations
@@ -142,7 +142,7 @@ def _format_issues(day: DayRecord, hours: HoursFormat) -> list[ValidationIssue]:
     if entered_total != expected_total:
         issues.append(ValidationIssue("rounding_drift", "error",
                                       f"Entered values sum to {entered_total} h but the day total is {expected_total} h. "
-                                      "Adjust minutes or use XERO_ROUNDING_STRATEGY=balance_daily."))
+                                      "Adjust minutes or use HOURS_ROUNDING_STRATEGY=balance_daily."))
     return issues
 
 

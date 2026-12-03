@@ -1,7 +1,7 @@
 """Date, timezone, and integer-minute helpers.
 
 All working time is represented internally as integer minutes. Conversion to
-hours happens only when values are formatted for display or for Xero entry
+hours happens only when values are formatted for display or for timesheet entry
 (see :mod:`core.hours`).
 """
 
@@ -110,7 +110,7 @@ def weekday_name(day: date) -> str:
 
 @dataclass(frozen=True)
 class WeekSegment:
-    """A Xero-style week identified by its week-ending date.
+    """A payroll week identified by its week-ending date.
 
     ``dates_in_month`` lists only the days of the week that fall inside the
     requested month, so partial first/last weeks are explicit.
@@ -139,8 +139,7 @@ def week_ending_for(day: date, week_end_weekday: int) -> date:
 def weekly_segments(year: int, month: int, week_end_weekday: int = 6) -> list[WeekSegment]:
     """Split a month into week segments by week-ending date.
 
-    This is only a planning aid: the dates actually shown by Xero are
-    discovered from the page and take precedence.
+    The week ends on ``week_end_weekday`` (``WEEK_END_WEEKDAY``, default Sunday).
     """
     segments: dict[date, list[date]] = {}
     for day in month_dates(year, month):

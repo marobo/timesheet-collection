@@ -64,7 +64,7 @@ def render() -> None:
             msg += f" {len(result.skipped_approved)} approved day(s) were left untouched."
         st.success(msg)
     c2.caption("Proposals never overwrite confirmed minutes. Only **confirmed** minutes are validated, approved, and "
-               "entered into Xero. Proposed time is an evidence-based estimate, not a record of work.")
+               "entered into your timesheet. Proposed time is an evidence-based estimate, not a record of work.")
 
     view = service.month_view(year, month)
     rows = _flat_rows(view)

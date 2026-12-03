@@ -16,12 +16,12 @@ from services.context import AppContext  # noqa: E402
 MAPPING = {
     "projects": [
         {
-            "xero_name": "Project - ACHIEVE (Palladium)",
+            "name": "Project - ACHIEVE (Palladium)",
             "github_repositories": ["acme/achieve-*"],
             "calendar_keywords": ["ACHIEVE", "Liga Inan"],
         },
         {
-            "xero_name": "Project - PAS MIS - Design & Implementation",
+            "name": "Project - PAS MIS - Design & Implementation",
             "github_repositories": ["acme/pas-mis"],
             "calendar_keywords": ["PAS MIS", "MIS"],
         },
