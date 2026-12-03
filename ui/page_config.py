@@ -12,7 +12,6 @@ from collectors.github import GitHubClient, GitHubCollector, GitHubError
 from collectors.google_calendar import GoogleCalendarError, revoke_local_token
 from core.mapping import ProjectMappingConfig, ProjectMappingEntry
 from services.collection import calendar_collector
-from services.projects import list_projects
 from ui.common import get_ctx, reload_ctx, safe_message, selected_month, show_config_status
 
 
@@ -152,27 +151,12 @@ def render() -> None:
         st.warning("Keywords shared by several projects (matches will be ambiguous): "
                    + "; ".join(f"`{k}` → {', '.join(v)}" for k, v in shared.items()))
 
-    discovered = [p for p in list_projects(ctx.db, active_only=False) if p["discovered_in_xero"]]
-    if discovered:
-        mapped = set(ctx.mapping.project_names(active_only=False))
-        st.markdown("**Tracking categories seen in Xero**")
-        st.dataframe(
-            pd.DataFrame([{"Xero name": p["xero_name"], "In mapping": p["xero_name"] in mapped,
-                           "Last seen": p["last_seen_in_xero_at"]} for p in discovered]),
-            hide_index=True,
-        )
-        missing = [p["xero_name"] for p in discovered if p["xero_name"] not in mapped]
-        if missing:
-            st.info("Not yet mapped (add rows above to use them): " + ", ".join(missing))
-    else:
-        st.info("No tracking categories discovered from Xero yet. Use **Xero automation → Inspect page**.")
-
-    st.subheader("Schedule and Xero entry format")
+    st.subheader("Schedule and hours format")
     st.markdown(
         f"- Normal working day: **{s.workday_minutes} minutes** (Monday–Friday)\n"
-        f"- Hours format typed into Xero: **{s.xero_hours_format}**"
+        f"- Hours format: **{s.xero_hours_format}**"
         + (f" with {s.xero_decimal_places} decimal places" if s.xero_hours_format == "decimal" else "")
         + f"\n- Rounding strategy: **{s.xero_rounding_strategy}**\n"
-        f"- Week ends on weekday index **{s.xero_week_end_weekday}** (0 = Monday; planning aid only — Xero's displayed dates win)\n"
+        f"- Week ends on weekday index **{s.xero_week_end_weekday}** (0 = Monday)\n"
         "\nThese are set in `.env` (see README)."
     )

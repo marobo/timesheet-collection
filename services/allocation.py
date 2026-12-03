@@ -28,7 +28,7 @@ from core.timeutils import format_minutes, local_day_bounds, month_dates, requir
 from models.database import Database, dumps
 from models.schemas import WorkdayExceptionIn
 from services.evidence import evidence_interval, list_evidence, usable_for_inference
-from services.projects import discovered_xero_names, list_projects
+from services.projects import list_projects
 from services.validation import (
     AllocationLine,
     DayRecord,
@@ -442,12 +442,11 @@ class AllocationService:
             (days[0].isoformat(), days[-1].isoformat()),
         )
         valid = self.active_project_names()
-        xero = discovered_xero_names(self.db)
         out = []
         for row in day_rows:
             lines = self._lines(row["id"])
             record = self._to_record(row, lines)
-            issues = validate_day(record, valid_projects=valid, xero_projects=xero, hours=self.hours,
+            issues = validate_day(record, valid_projects=valid, hours=self.hours,
                                   workday_minutes=self.workday_minutes)
             out.append({"day": row, "lines": lines, "record": record, "issues": issues,
                         "notes": json.loads(row["proposal_notes_json"] or "[]")})
@@ -457,7 +456,6 @@ class AllocationService:
         return validate_day(
             self.day_record(work_date),
             valid_projects=self.active_project_names(),
-            xero_projects=discovered_xero_names(self.db),
             hours=self.hours,
             workday_minutes=self.workday_minutes,
         )
@@ -619,7 +617,7 @@ class AllocationService:
                 self._revoke(conn, day_row, "Exception removed")
             self._ensure_day(conn, work_date)
 
-    # -- Xero eligibility -----------------------------------------------------
+    # -- entry eligibility -----------------------------------------------------
     def approved_entries(self, dates: list[date]) -> tuple[dict[date, dict[str, int]], dict[date, str]]:
         """Approved, unchanged allocations for the given dates.
 

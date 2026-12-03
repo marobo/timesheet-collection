@@ -10,7 +10,6 @@ from core.redaction import redact
 from core.settings import config_problems
 from core.timeutils import format_minutes, month_dates
 from services.context import AppContext
-from services.xero_browser import BrowserWorker, XeroAutomationController
 
 STATUS_LABELS = {"needs_review": "Needs review", "edited": "Edited", "approved": "Approved"}
 STATUS_ICONS = {"needs_review": "🟡", "edited": "🟠", "approved": "🟢"}
@@ -66,21 +65,3 @@ def show_config_status(ctx: AppContext) -> None:
 def hm(minutes: int | None) -> str:
     return format_minutes(minutes)
 
-
-@st.cache_resource
-def xero_worker() -> BrowserWorker:
-    ctx = get_ctx()
-    profile_dir = ctx.settings.browser_profile_dir if ctx.settings.xero_persist_browser_profile else None
-    return BrowserWorker(headless=False, profile_dir=profile_dir)
-
-
-def xero_controller() -> XeroAutomationController:
-    ctx = get_ctx()
-    if "xero_controller" not in st.session_state:
-        st.session_state.xero_controller = XeroAutomationController(
-            xero_worker(), ctx.selector_profile(), ctx.hours, timesheet_url=ctx.settings.xero_timesheet_url
-        )
-    controller: XeroAutomationController = st.session_state.xero_controller
-    controller.profile = ctx.selector_profile()
-    controller.hours = ctx.hours
-    return controller

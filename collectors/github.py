@@ -83,7 +83,7 @@ class GitHubClient:
             {
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": "2022-11-28",
-                "User-Agent": "xero-timesheet-assistant",
+                "User-Agent": "timesheet-assistant",
             }
         )
 

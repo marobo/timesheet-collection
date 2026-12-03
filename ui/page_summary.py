@@ -9,7 +9,6 @@ import streamlit as st
 
 from core.timeutils import weekday_name
 from services.evidence import unmapped_summary
-from services.projects import discovered_xero_names
 from services.validation import summarize_month, validate_month
 from ui.common import get_ctx, hm, month_range, selected_month
 
@@ -23,15 +22,15 @@ def render() -> None:
     view = service.month_view(year, month)
     records = [item["record"] for item in view]
     per_day, month_issues = validate_month(
-        records, valid_projects=service.active_project_names(), xero_projects=discovered_xero_names(ctx.db),
+        records, valid_projects=service.active_project_names(),
         hours=ctx.hours, workday_minutes=ctx.settings.workday_minutes,
     )
     summary = summarize_month(records, per_day, month_issues)
 
-    if summary.ready_for_xero:
-        st.success("✅ Ready for Xero entry: every day that needs entry is approved and passes validation.")
+    if summary.ready_for_entry:
+        st.success("✅ Ready for timesheet entry: every day that needs entry is approved and passes validation.")
     else:
-        st.error("⛔ Not ready for Xero entry.")
+        st.error("⛔ Not ready for timesheet entry.")
         with st.expander(f"{len(summary.blocking_reasons)} reason(s)"):
             for reason in summary.blocking_reasons:
                 st.write(f"- {reason}")

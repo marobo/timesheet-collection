@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
-from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -62,20 +61,15 @@ class Settings(BaseSettings):
     google_calendar_ids: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["primary"])
 
     app_timezone: str = DEFAULT_TIMEZONE
-    xero_timesheet_url: str = "https://payroll.xero.com/EmployeePortal/Timesheet/Details/64288732"
 
     database_path: Path = PROJECT_ROOT / "data" / "timesheet.db"
     project_mapping_file: Path = PROJECT_ROOT / "config" / "project_mapping.json"
-    xero_selectors_file: Path = PROJECT_ROOT / "config" / "xero_selectors.json"
-    discovery_output_dir: Path = PROJECT_ROOT / "data" / "discovery"
 
     workday_minutes: int = Field(DEFAULT_WORKDAY_MINUTES, gt=0, le=24 * 60)
     xero_hours_format: Literal["decimal", "hhmm"] = "decimal"
     xero_decimal_places: int = Field(2, ge=0, le=4)
     xero_rounding_strategy: Literal["balance_daily", "per_entry"] = "balance_daily"
     xero_week_end_weekday: int = 6
-    xero_persist_browser_profile: bool = False
-    browser_profile_dir: Path = PROJECT_ROOT / "data" / "browser-profile"
 
     allocation_use_calendar_durations: bool = True
     allocation_remainder_to_single_project: bool = True
@@ -90,9 +84,6 @@ class Settings(BaseSettings):
         "google_token_file",
         "database_path",
         "project_mapping_file",
-        "xero_selectors_file",
-        "discovery_output_dir",
-        "browser_profile_dir",
         mode="after",
     )
     @classmethod
@@ -106,14 +97,6 @@ class Settings(BaseSettings):
     @classmethod
     def _valid_timezone(cls, value: str) -> str:
         get_zone(value)
-        return value
-
-    @field_validator("xero_timesheet_url")
-    @classmethod
-    def _valid_xero_url(cls, value: str) -> str:
-        parsed = urlparse(value)
-        if parsed.scheme != "https" or not (parsed.hostname or "").endswith("xero.com"):
-            raise ValueError("XERO_TIMESHEET_URL must be an https://*.xero.com URL")
         return value
 
     @field_validator("xero_week_end_weekday", mode="before")
@@ -199,8 +182,6 @@ def config_problems(settings: Settings) -> list[ConfigIssue]:
             load_mapping(settings.project_mapping_file)
         except ValueError as exc:
             issues.append(ConfigIssue("error", "Mapping", f"Project mapping is invalid: {exc}"))
-    if not settings.xero_selectors_file.is_file():
-        issues.append(ConfigIssue("error", "Xero", f"Xero selector profile missing: {settings.xero_selectors_file}"))
     if settings.workday_minutes != DEFAULT_WORKDAY_MINUTES:
         issues.append(
             ConfigIssue("warning", "Schedule", f"WORKDAY_MINUTES is {settings.workday_minutes}, not the standard 470.")

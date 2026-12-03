@@ -22,8 +22,6 @@ def test_csv_lists_weekday_and_paths(tmp_path):
 
 @pytest.mark.parametrize("field, value", [
     ("app_timezone", "Not/AZone"),
-    ("xero_timesheet_url", "http://payroll.xero.com/x"),
-    ("xero_timesheet_url", "https://evil.example.com/xero.com"),
     ("xero_decimal_places", 7),
 ])
 def test_invalid_settings_rejected(field, value):

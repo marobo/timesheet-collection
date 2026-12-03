@@ -57,25 +57,3 @@ def list_projects(db: Database, *, active_only: bool = True) -> list[dict[str, A
 def project_id_map(db: Database, *, active_only: bool = False) -> dict[str, int]:
     return {row["xero_name"]: row["id"] for row in list_projects(db, active_only=active_only)}
 
-
-def record_xero_tracking_options(db: Database, names: list[str]) -> None:
-    """Remember tracking-category names actually displayed by Xero."""
-    now = utcnow_iso()
-    with db.connect() as conn:
-        for name in names:
-            name = name.strip()
-            if not name:
-                continue
-            conn.execute(
-                "INSERT INTO projects(xero_name, active, in_mapping, discovered_in_xero, last_seen_in_xero_at, created_at, updated_at) "
-                "VALUES (?, 0, 0, 1, ?, ?, ?) ON CONFLICT(xero_name) DO UPDATE SET discovered_in_xero = 1, "
-                "last_seen_in_xero_at = excluded.last_seen_in_xero_at, updated_at = excluded.updated_at",
-                (name, now, now, now),
-            )
-        db.audit(conn, "projects", None, "xero_tracking_options_discovered", {"names": names})
-
-
-def discovered_xero_names(db: Database) -> set[str] | None:
-    """Names seen in Xero, or None when no discovery has been recorded yet."""
-    rows = db.query("SELECT xero_name FROM projects WHERE discovered_in_xero = 1")
-    return {row["xero_name"] for row in rows} if rows else None

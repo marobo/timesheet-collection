@@ -70,7 +70,6 @@ def validate_day(
     day: DayRecord,
     *,
     valid_projects: set[str],
-    xero_projects: set[str] | None,
     hours: HoursFormat,
     workday_minutes: int = DEFAULT_WORKDAY_MINUTES,
 ) -> list[ValidationIssue]:
@@ -108,13 +107,6 @@ def validate_day(
             add(ValidationIssue("zero_line", "warning", f"'{line.project}' has 0 minutes and will not be entered.", line.project))
         if line.project not in valid_projects:
             add(ValidationIssue("unknown_project", "error", f"'{line.project}' is not an active mapped project.", line.project))
-        elif line.minutes > 0:
-            if xero_projects is None:
-                add(ValidationIssue("xero_unverified", "warning",
-                                    f"'{line.project}' has not yet been confirmed as a Xero tracking category (run Inspect page).", line.project))
-            elif line.project not in xero_projects:
-                add(ValidationIssue("not_in_xero", "error",
-                                    f"'{line.project}' was not found among the tracking categories displayed by Xero.", line.project))
 
     if all_ints:
         total = sum(line.minutes for line in day.lines)
@@ -138,7 +130,7 @@ def _format_issues(day: DayRecord, hours: HoursFormat) -> list[ValidationIssue]:
     formatted = hours.format_day(entries)
     for project, value in formatted.items():
         if not hours.validate_input_text(value.text):
-            issues.append(ValidationIssue("format", "error", f"'{value.text}' is not a valid Xero hours value.", project))
+            issues.append(ValidationIssue("format", "error", f"'{value.text}' is not a valid hours value.", project))
         if not value.exact:
             issues.append(ValidationIssue("rounded", "warning",
                                           f"{format_minutes(value.minutes)} cannot be entered exactly; it will be entered as {value.text} hours.", project))
@@ -162,7 +154,6 @@ def validate_month(
     days: list[DayRecord],
     *,
     valid_projects: set[str],
-    xero_projects: set[str] | None,
     hours: HoursFormat,
     workday_minutes: int = DEFAULT_WORKDAY_MINUTES,
 ) -> tuple[dict[date, list[ValidationIssue]], list[ValidationIssue]]:
@@ -174,7 +165,7 @@ def validate_month(
             month_issues.append(ValidationIssue("duplicate_date", "error", f"{work_date} is assigned {count} times."))
     for day in days:
         per_day.setdefault(day.work_date, []).extend(
-            validate_day(day, valid_projects=valid_projects, xero_projects=xero_projects, hours=hours, workday_minutes=workday_minutes)
+            validate_day(day, valid_projects=valid_projects, hours=hours, workday_minutes=workday_minutes)
         )
     return per_day, month_issues
 
@@ -189,7 +180,7 @@ class MonthSummary:
     exception_days: int
     error_days: int
     days_requiring_entry: int
-    ready_for_xero: bool
+    ready_for_entry: bool
     blocking_reasons: list[str]
 
 
@@ -231,6 +222,6 @@ def summarize_month(
         exception_days=exceptions,
         error_days=error_days,
         days_requiring_entry=requiring,
-        ready_for_xero=ready,
+        ready_for_entry=ready,
         blocking_reasons=reasons,
     )

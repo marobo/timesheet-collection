@@ -17,7 +17,6 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "ui.db"))
     monkeypatch.setenv("PROJECT_MAPPING_FILE", str(mapping))
     monkeypatch.setenv("GOOGLE_TOKEN_FILE", str(tmp_path / "token.json"))
-    monkeypatch.setenv("DISCOVERY_OUTPUT_DIR", str(tmp_path / "discovery"))
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.chdir(ROOT)
 
@@ -34,21 +33,18 @@ def _page_app(module: str):
     return AppTest.from_string(source, default_timeout=60)
 
 
-@pytest.mark.parametrize("module", ["ui.page_config", "ui.page_evidence", "ui.page_review", "ui.page_summary", "ui.page_xero"])
+@pytest.mark.parametrize("module", ["ui.page_config", "ui.page_evidence", "ui.page_review", "ui.page_summary"])
 def test_page_renders(module):
     at = _page_app(module).run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.title
 
 
-def test_review_generate_and_xero_page_has_no_submit_button():
+def test_review_generate_proposals():
     at = _page_app("ui.page_review").run()
     at.button[0].click().run()  # Generate / refresh proposals
     assert not at.exception
     assert any("Proposals refreshed" in s.value for s in at.success)
-    xero = _page_app("ui.page_xero").run()
-    labels = [b.label.lower() for b in xero.button]
-    assert labels and not any("submit" in label or "approve" in label for label in labels)
 
 
 def test_pages_render_with_seeded_data():
