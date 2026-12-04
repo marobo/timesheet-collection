@@ -87,3 +87,23 @@ def test_config_page_renders_in_cloud_mode(monkeypatch):
     labels = [b.label for b in at.button]
     assert "Authorise Google Calendar" not in labels
     assert any("temporary disk" in w.value for w in at.warning)
+
+
+@pytest.mark.parametrize("secrets", [
+    {"GOOGLE_TOKEN_JSON": '{"token": "a", "refresh_token": "b"}'},
+    {"GOOGLE_TOKEN_JSON": {"token": "a", "refresh_token": "b"}},
+    {"google_token_json": '{"token": "a"}'},
+    {"general": {"GOOGLE_TOKEN_JSON": '{"token": "a"}', "PATH": "/nope"}},
+])
+def test_google_token_found_in_any_secrets_layout(monkeypatch, secrets):
+    import os
+
+    monkeypatch.setenv("CLOUD_DEPLOYMENT", "true")
+    monkeypatch.setenv("GOOGLE_TOKEN_JSON", "")  # registers cleanup of whatever the app exports
+    path = os.environ["PATH"]
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
+    at.secrets.update(secrets)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert os.environ.get("GOOGLE_TOKEN_JSON")
+    assert os.environ["PATH"] == path  # only the app's own settings are lifted out of sections
