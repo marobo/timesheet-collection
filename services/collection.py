@@ -90,7 +90,13 @@ def run_github_collection(
 
 
 def calendar_collector(ctx: AppContext, *, interactive: bool = False) -> GoogleCalendarCollector:
-    creds = load_credentials(ctx.settings.google_oauth_client_file, ctx.settings.google_token_file, interactive=interactive)
+    s = ctx.settings
+    creds = load_credentials(
+        s.google_oauth_client_file,
+        s.google_token_file,
+        interactive=interactive and not s.cloud_deployment,
+        token_json=s.google_token_json.get_secret_value() if s.has_google_token_json else None,  # type: ignore[union-attr]
+    )
     return GoogleCalendarCollector(GoogleCalendarApi(creds), ctx.tz)
 
 

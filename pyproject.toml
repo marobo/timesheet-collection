@@ -12,3 +12,7 @@ filterwarnings = ["ignore::pytest.PytestRemovedIn10Warning"]
 [tool.ruff]
 line-length = 130
 target-version = "py312"
+
+[tool.ruff.lint.flake8-bugbear]
+# Frozen dataclasses: safe as default arguments.
+extend-immutable-calls = ["services.allocation.AllocationPolicy", "core.hours.HoursFormat"]

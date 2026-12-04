@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from zoneinfo import available_timezones
 
@@ -12,6 +13,7 @@ from collectors.github import GitHubClient, GitHubCollector, GitHubError
 from collectors.google_calendar import GoogleCalendarError, revoke_local_token
 from core.mapping import ProjectMappingConfig, ProjectMappingEntry
 from services.collection import calendar_collector
+from services.context import AppContext
 from ui.common import get_ctx, reload_ctx, safe_message, selected_month, show_config_status
 
 
@@ -30,7 +32,7 @@ def render() -> None:
     st.subheader("GitHub (organization repositories, read-only)")
     s = ctx.settings
     st.caption(
-        "The token is read only from `GITHUB_TOKEN` in `.env` and is never shown or stored in the database. "
+        "The token is read only from `GITHUB_TOKEN` in `.env` (or the app's secrets) and is never shown or stored in the database. "
         f"Token configured: **{'yes' if s.has_github_token else 'no'}**."
     )
     with st.form("github"):
@@ -56,12 +58,20 @@ def render() -> None:
             st.error(safe_message(ctx, exc))
 
     st.subheader("Google Calendar (OAuth, read-only)")
-    st.caption(
-        f"Client file: `{s.google_oauth_client_file or 'not set'}` · Token file: `{s.google_token_file}` "
-        f"({'present' if s.google_token_file.exists() else 'not yet authorised'})"
-    )
+    has_token = s.google_token_file.exists() or s.has_google_token_json
+    if s.cloud_deployment:
+        st.caption(
+            "Hosted mode: the browser consent flow is unavailable here. Authorise once on your own machine, then "
+            "paste the contents of `secrets/google_token.json` into the app's secrets as `GOOGLE_TOKEN_JSON`. "
+            f"Token supplied: **{'yes' if s.has_google_token_json else 'no'}**."
+        )
+    else:
+        st.caption(
+            f"Client file: `{s.google_oauth_client_file or 'not set'}` · Token file: `{s.google_token_file}` "
+            f"({'present' if s.google_token_file.exists() else 'not yet authorised'})"
+        )
     col1, col2, col3 = st.columns(3)
-    if col1.button("Authorise Google Calendar"):
+    if not s.cloud_deployment and col1.button("Authorise Google Calendar"):
         try:
             with st.spinner("Complete the consent screen in the browser window that opened…"):
                 calendars = calendar_collector(ctx, interactive=True).list_calendars()
@@ -69,12 +79,12 @@ def render() -> None:
             st.success("Authorised.")
         except (GoogleCalendarError, Exception) as exc:  # noqa: BLE001
             st.error(safe_message(ctx, exc))
-    if col2.button("Load calendar list", disabled=not s.google_token_file.exists()):
+    if col2.button("Load calendar list", disabled=not has_token):
         try:
             st.session_state.calendars = calendar_collector(ctx).list_calendars()
         except Exception as exc:  # noqa: BLE001
             st.error(safe_message(ctx, exc))
-    if col3.button("Forget local Google token", disabled=not s.google_token_file.exists()):
+    if not s.cloud_deployment and col3.button("Forget local Google token", disabled=not s.google_token_file.exists()):
         revoke_local_token(s.google_token_file)
         st.info("Local token removed. You can also revoke access at https://myaccount.google.com/permissions.")
     calendars = st.session_state.get("calendars")
@@ -146,6 +156,17 @@ def render() -> None:
             st.success(f"Mappings saved. {changed} evidence record(s) reclassified. Regenerate proposals on the review page.")
         except ValueError as exc:
             st.error(f"Mapping not saved: {exc}")
+    if s.cloud_deployment:
+        st.info(
+            "Mapping changes saved here are lost when the hosted app restarts. Download the mapping and commit it "
+            "to `config/project_mapping.json` in the repository to keep it."
+        )
+    st.download_button(
+        "Download project_mapping.json",
+        json.dumps(ctx.mapping.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
+        file_name="project_mapping.json",
+        mime="application/json",
+    )
     shared = ctx.mapping.shared_keywords()
     if shared:
         st.warning("Keywords shared by several projects (matches will be ambiguous): "
@@ -158,5 +179,34 @@ def render() -> None:
         + (f" with {s.hours_decimal_places} decimal places" if s.hours_format == "decimal" else "")
         + f"\n- Rounding strategy: **{s.hours_rounding_strategy}**\n"
         f"- Week ends on weekday index **{s.week_end_weekday}** (0 = Monday)\n"
-        "\nThese are set in `.env` (see README)."
+        "\nThese are set in `.env` or the app's secrets (see README)."
     )
+
+    _render_backup(ctx)
+
+
+def _render_backup(ctx: AppContext) -> None:
+    st.subheader("Data backup")
+    if ctx.settings.cloud_deployment:
+        st.warning(
+            "Hosted mode: the database is stored on temporary disk and is erased whenever the app restarts or is "
+            "redeployed. Download a backup after each working session and restore it when you return."
+        )
+    else:
+        st.caption(f"Database: `{ctx.settings.database_path}`")
+    st.download_button(
+        "Download database backup",
+        ctx.db.backup_bytes(),
+        file_name=f"timesheet-{date.today():%Y%m%d}.db",
+        mime="application/octet-stream",
+        on_click="ignore",
+    )
+    upload = st.file_uploader("Restore from a backup (replaces all current data)", type=["db"], key="restore_upload")
+    if upload is not None and st.button("Restore this backup", type="primary"):
+        try:
+            ctx.db.restore_bytes(upload.getvalue())
+        except ValueError as exc:
+            st.error(f"Backup not restored: {exc}")
+        else:
+            reload_ctx()
+            st.success("Backup restored.")

@@ -15,6 +15,7 @@ Two values are kept strictly separate for every project/day:
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -158,7 +159,7 @@ def propose_day(
     unattributed_seconds = 0
     overlapping_seconds = 0
     points = sorted({p for s in segments for p in (s[0], s[1])})
-    for a, b in zip(points, points[1:], strict=False):
+    for a, b in itertools.pairwise(points):
         active = [s for s in segments if s[0] <= a and s[1] >= b]
         if not active:
             continue

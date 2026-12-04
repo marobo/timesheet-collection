@@ -1,6 +1,6 @@
 # Timesheet Assistant
 
-A local application that rebuilds a monthly timesheet from evidence in **GitHub organization repositories** and **Google Calendar**. It proposes daily project allocations and lets you review, edit, and approve them. You then enter the approved hours into your payroll timesheet yourself.
+A Streamlit application (run locally or on Streamlit Community Cloud) that rebuilds a monthly timesheet from evidence in **GitHub organization repositories** and **Google Calendar**. It proposes daily project allocations and lets you review, edit, and approve them. You then enter the approved hours into your payroll timesheet yourself.
 
 ## How it works
 
@@ -57,7 +57,7 @@ cd ~/Devel/timesheet-collection
 python3.13 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # runtime + test dependencies
 cp .env.example .env
 ```
 
@@ -134,18 +134,39 @@ This creates `data/timesheet.db`, applies migrations, syncs projects from `confi
 ### 6. Start the dashboard
 
 ```bash
-streamlit run app.py
+streamlit run app.py --server.address localhost
 ```
 
-Then open <http://localhost:8501>. `.streamlit/config.toml` binds the server to `localhost` only and disables usage statistics.
+Then open <http://localhost:8501>. `--server.address localhost` keeps the dashboard reachable from this machine only. (`.streamlit/config.toml` doesn't set the address, so the same file works on Streamlit Community Cloud.) Usage statistics are disabled.
 
 ### 7. Run the tests
 
 ```bash
+pip install -r requirements-dev.txt   # if you installed only requirements.txt
 pytest
 ```
 
 The tests need no GitHub or Google credentials. The API tests use mocked HTTP and a fake Calendar API.
+
+## Deploying to Streamlit Community Cloud
+
+The hosted app works like the local one, with three differences: secrets come from the app's **Secrets** settings, Google Calendar can't run the browser consent flow, and the disk is temporary. Running on Community Cloud is detected automatically (the app lives under `/mount/src`). On another host, set `CLOUD_DEPLOYMENT=true`.
+
+1. **Authorise Google Calendar locally first** (see [step 3](#3-google-calendar-oauth-manual-one-time)), so that `secrets/google_token.json` exists.
+2. Push the repository to GitHub. `.env`, `secrets/`, and `data/` are git-ignored and are never uploaded.
+3. On <https://share.streamlit.io>, choose **Create app**, select the repository and branch, and set the main file to `app.py`. Under **Advanced settings**, choose Python **3.13** (3.12 or later is required).
+4. In **Advanced settings → Secrets**, paste the contents of [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example) with your values:
+   - `GITHUB_TOKEN`, `GITHUB_ORGANIZATIONS`, and optionally `GITHUB_USERNAME`.
+   - `GOOGLE_TOKEN_JSON`: the full contents of your local `secrets/google_token.json`. The app writes it to temporary disk and refreshes the access token automatically. You don't need the OAuth client file in the cloud.
+   - Any other variable from `.env.example` (for example `APP_TIMEZONE`) as a top-level key.
+5. **Restrict access.** In the app's **Settings → Sharing**, select **Only specific people can view this app** and invite only yourself. The app shows your personal timesheet data and collects activity with your GitHub token, so don't make it public.
+6. Deploy. Requirements come from `requirements.txt`. Test-only packages are in `requirements-dev.txt`.
+
+**Data is temporary.** Community Cloud erases the disk whenever the app restarts, goes to sleep, or is redeployed. That erases the SQLite database (evidence, confirmations, approvals, and the audit trail) and any mapping changes made on the **Configuration** page.
+- At the end of each session, use **Configuration → Data backup → Download database backup**. When you return, use **Restore from a backup**. Evidence can always be collected again, but confirmations and approvals live only in the database.
+- To keep mapping changes, use **Download project_mapping.json** and commit the file to `config/project_mapping.json`.
+
+**Google token expiry.** If refreshing stops working (for example, the OAuth consent screen is still in *Testing*, so refresh tokens expire after 7 days, or you revoked access), authorise locally again and replace `GOOGLE_TOKEN_JSON`. Publishing the consent screen to *In production* avoids the 7-day expiry.
 
 ## Monthly workflow
 

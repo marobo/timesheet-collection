@@ -1,12 +1,11 @@
 [server]
-# Local-only: the dashboard shows personal timesheet data.
-address = "localhost"
+# No `address` here so the same config works on Streamlit Community Cloud.
+# For local use, bind to this machine only:  streamlit run app.py --server.address localhost
 headless = true
 runOnSave = false
 
 [browser]
 gatherUsageStats = false
-serverAddress = "localhost"
 
 [theme]
 base = "light"

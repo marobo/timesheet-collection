@@ -1,4 +1,4 @@
-# Runtime
+# Runtime dependencies (installed by Streamlit Community Cloud)
 streamlit==1.66.1
 pandas==3.1.0
 pydantic==2.14.1
@@ -10,7 +10,3 @@ google-auth==2.62.0
 google-auth-oauthlib==1.5.0
 google-auth-httplib2==0.4.4
 tzdata==2026.6
-
-# Testing
-pytest==9.2.0
-responses==0.26.3
