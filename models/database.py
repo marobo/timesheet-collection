@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -271,6 +272,46 @@ class Database:
                 )
                 applied.append(version)
         return applied
+
+    # -- backup / restore ---------------------------------------------------
+    def backup_bytes(self) -> bytes:
+        """A consistent single-file copy of the database (WAL contents included)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "backup.db"
+            dest = sqlite3.connect(str(target))
+            try:
+                with self.connect() as conn:
+                    conn.backup(dest)
+            finally:
+                dest.close()
+            return target.read_bytes()
+
+    def restore_bytes(self, data: bytes) -> None:
+        """Replace all data with a backup made by :meth:`backup_bytes`, then migrate it.
+
+        Raises ``ValueError`` if ``data`` is not a database from this application.
+        """
+        if not data.startswith(b"SQLite format 3\x00"):
+            raise ValueError("Not a SQLite database file.")
+        with tempfile.TemporaryDirectory() as tmp:
+            source_path = Path(tmp) / "restore.db"
+            source_path.write_bytes(data)
+            source = sqlite3.connect(str(source_path))
+            try:
+                tables = {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+                if not {"schema_migrations", "evidence_records", "projects"} <= tables:
+                    raise ValueError("This file is not a Timesheet Assistant database backup.")
+                version = source.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] or 0
+                if version > MIGRATIONS[-1][0]:
+                    raise ValueError("This backup comes from a newer version of the application.")
+                with self.connect() as conn:
+                    source.backup(conn)
+            except sqlite3.DatabaseError as exc:
+                raise ValueError(f"Could not read the backup: {exc}") from exc
+            finally:
+                source.close()
+        self.migrate()
+        self.record_audit("database", None, "restored", {"schema_version": version})
 
     def schema_version(self) -> int:
         with self.connect() as conn:

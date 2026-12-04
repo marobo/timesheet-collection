@@ -55,8 +55,13 @@ def _write_token(token_file: Path, payload: str) -> None:
     os.chmod(token_file, 0o600)
 
 
-def load_credentials(client_file: Path | None, token_file: Path, *, interactive: bool = True) -> Any:
+def load_credentials(
+    client_file: Path | None, token_file: Path, *, interactive: bool = True, token_json: str | None = None
+) -> Any:
     """Load, refresh, or obtain OAuth credentials.
+
+    ``token_json`` seeds ``token_file`` when it does not exist yet, so hosted
+    deployments can supply an already-authorised token through their secrets.
 
     ``interactive=True`` opens the system browser for consent when no valid
     token exists (a local loopback redirect is used; no secrets are typed into
@@ -67,6 +72,8 @@ def load_credentials(client_file: Path | None, token_file: Path, *, interactive:
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
+    if token_json and token_json.strip() and not token_file.exists():
+        _write_token(token_file, token_json.strip())
     creds = None
     if token_file.exists():
         try:
@@ -85,7 +92,10 @@ def load_credentials(client_file: Path | None, token_file: Path, *, interactive:
             log.warning("Google token refresh failed; re-authorisation required")
             creds = None
     if not interactive:
-        raise GoogleCalendarAuthError("Google Calendar is not authorised yet. Use 'Authorise Google Calendar' first.")
+        raise GoogleCalendarAuthError(
+            "Google Calendar is not authorised yet. Use 'Authorise Google Calendar' first "
+            "(hosted app: set GOOGLE_TOKEN_JSON in the app's secrets from a fresh local authorisation)."
+        )
     if client_file is None or not client_file.is_file():
         raise GoogleCalendarAuthError(
             "GOOGLE_OAUTH_CLIENT_FILE is missing. Create a Desktop OAuth client in Google Cloud Console and download its JSON."

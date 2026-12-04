@@ -78,3 +78,12 @@ def test_pages_render_with_seeded_data():
 def test_full_app_entrypoint_renders():
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     assert not at.exception, [e.value for e in at.exception]
+
+
+def test_config_page_renders_in_cloud_mode(monkeypatch):
+    monkeypatch.setenv("CLOUD_DEPLOYMENT", "true")
+    at = _page_app("ui.page_config").run()
+    assert not at.exception, [e.value for e in at.exception]
+    labels = [b.label for b in at.button]
+    assert "Authorise Google Calendar" not in labels
+    assert any("temporary disk" in w.value for w in at.warning)

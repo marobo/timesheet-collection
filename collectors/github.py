@@ -257,7 +257,7 @@ class GitHubCollector:
                     "Activity is filtered by the token's user.",
                 )
             )
-        in_range = lambda dt: start_dt <= dt < end_dt  # noqa: E731
+        in_range = lambda dt: start_dt <= dt < end_dt
         span = f"{start_dt.isoformat()}..{(end_dt - timedelta(seconds=1)).isoformat()}"
         orgs = self.organizations
         for index, org in enumerate(orgs):

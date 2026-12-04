@@ -8,6 +8,7 @@ and layered on top of the environment values by :func:`load_settings`.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -21,6 +22,9 @@ if TYPE_CHECKING:
     from models.database import Database
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Streamlit Community Cloud checks apps out under /mount/src.
+_ON_STREAMLIT_CLOUD = PROJECT_ROOT.as_posix().startswith("/mount/src/")
 
 # Keys that may be overridden from the dashboard (never secrets).
 OVERRIDABLE_KEYS: frozenset[str] = frozenset(
@@ -58,6 +62,9 @@ class Settings(BaseSettings):
 
     google_oauth_client_file: Path | None = None
     google_token_file: Path = PROJECT_ROOT / "secrets" / "google_token.json"
+    # Contents of an authorised google_token.json, for hosts where the browser
+    # consent flow cannot run (e.g. Streamlit Community Cloud secrets).
+    google_token_json: SecretStr | None = None
     google_calendar_ids: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["primary"])
 
     app_timezone: str = DEFAULT_TIMEZONE
@@ -80,6 +87,9 @@ class Settings(BaseSettings):
 
     allocation_use_calendar_durations: bool = True
     allocation_remainder_to_single_project: bool = True
+
+    # Hosted deployment: no browser OAuth flow, and local storage is ephemeral.
+    cloud_deployment: bool = _ON_STREAMLIT_CLOUD
 
     @field_validator("github_organizations", "google_calendar_ids", mode="before")
     @classmethod
@@ -129,9 +139,21 @@ class Settings(BaseSettings):
     def has_github_token(self) -> bool:
         return bool(self.github_token and self.github_token.get_secret_value().strip())
 
+    @property
+    def has_google_token_json(self) -> bool:
+        return bool(self.google_token_json and self.google_token_json.get_secret_value().strip())
+
     def secret_values(self) -> list[str]:
         """Values that must be redacted from logs and UI messages."""
-        return [self.github_token.get_secret_value()] if self.has_github_token else []
+        values = [self.github_token.get_secret_value()] if self.has_github_token else []
+        if self.has_google_token_json:
+            raw = self.google_token_json.get_secret_value()  # type: ignore[union-attr]
+            try:
+                info = json.loads(raw)
+            except ValueError:
+                info = {}
+            values.extend(str(info[k]) for k in ("token", "refresh_token", "client_secret") if info.get(k))
+        return values
 
 
 @dataclass(frozen=True)
@@ -160,13 +182,26 @@ def config_problems(settings: Settings) -> list[ConfigIssue]:
     issues: list[ConfigIssue] = []
     if not settings.has_github_token:
         issues.append(
-            ConfigIssue("warning", "GitHub", "GITHUB_TOKEN is not set. Add a read-only token to .env to collect GitHub evidence.")
+            ConfigIssue("warning", "GitHub", "GITHUB_TOKEN is not set. Add a read-only token to .env (or the app's secrets) to collect GitHub evidence.")
         )
     if not settings.github_organizations:
         issues.append(
             ConfigIssue("warning", "GitHub", "No GitHub organizations configured (GITHUB_ORGANIZATIONS or Configuration page).")
         )
-    if settings.google_oauth_client_file is None:
+    if settings.has_google_token_json:
+        try:
+            json.loads(settings.google_token_json.get_secret_value())  # type: ignore[union-attr]
+        except ValueError:
+            issues.append(ConfigIssue("error", "Google Calendar", "GOOGLE_TOKEN_JSON is not valid JSON."))
+    elif settings.cloud_deployment:
+        issues.append(
+            ConfigIssue(
+                "warning",
+                "Google Calendar",
+                "GOOGLE_TOKEN_JSON is not set. Authorise locally, then paste secrets/google_token.json into the app's secrets.",
+            )
+        )
+    elif settings.google_oauth_client_file is None:
         issues.append(
             ConfigIssue("warning", "Google Calendar", "GOOGLE_OAUTH_CLIENT_FILE is not set. See README > Google Calendar OAuth.")
         )

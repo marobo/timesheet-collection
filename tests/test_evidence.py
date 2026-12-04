@@ -78,7 +78,7 @@ def test_audit_trail_records_collection(ctx):
 
 
 def test_merge_and_overlap():
-    t = lambda h, m=0: datetime(2026, 3, 2, h, m, tzinfo=UTC)  # noqa: E731
+    t = lambda h, m=0: datetime(2026, 3, 2, h, m, tzinfo=UTC)
     merged = merge_intervals([(t(1), t(2)), (t(1, 30), t(3)), (t(5), t(6))])
     assert merged == [(t(1), t(3)), (t(5), t(6))]
     assert interval_minutes([(t(1), t(2)), (t(1, 30), t(3))]) == 120
